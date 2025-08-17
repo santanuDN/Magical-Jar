@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>For You — A Jar of Fireflies</title>
+  <meta name="description" content="A magical jar of fireflies. Tap the lights to reveal little notes." />
+  <style>
+    :root{
+      --bg1:#05060f; /* deep night */
+      --bg2:#0b1230; /* midnight blue */
+      --accent:#ffd54a; /* firefly glow */
+      --glass:#93a4c2; /* jar tint */
+      --soft:#e6eaf6; /* text */
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--soft);
+      background: radial-gradient(1000px 600px at 50% 120%, #0c1a3a 0%, var(--bg2) 40%, var(--bg1) 100%);
+      overflow:hidden;
+    }
+    .stars{position:fixed; inset:0; pointer-events:none;}
+    .star{position:absolute; width:2px; height:2px; background:#fff; opacity:.6; border-radius:50%; animation: twinkle 3.5s infinite ease-in-out;}
+    @keyframes twinkle{ 0%,100%{opacity:.2} 50%{opacity:.9}}
+
+    .wrap{position:relative; height:100%; display:grid; place-items:center; padding:24px;}
+
+    .title{
+      position:absolute; top:20px; left:50%; transform:translateX(-50%);
+      text-align:center; line-height:1.2; letter-spacing:.5px; opacity:.95;
+    }
+    .title h1{margin:.2rem 0; font-size: clamp(22px, 4vw, 36px); font-weight:700}
+    .title p{margin:0; font-size: clamp(12px, 2.4vw, 15px); opacity:.8}
+
+    /* Jar area */
+    .scene{position:relative; width:min(90vw, 420px); height:min(110vw, 560px);}
+
+    /* Glass jar (SVG) */
+    .jar{position:absolute; inset:0; filter: drop-shadow(0 20px 60px rgba(0,0,0,.6));}
+    svg{width:100%; height:100%; display:block}
+
+    /* Fireflies */
+    .jar-area{position:absolute; inset:8% 10% 14% 10%; border-radius:28px;}
+    .firefly{
+      position:absolute; width:12px; height:12px; border-radius:50%; border:none; cursor:pointer;
+      background: radial-gradient(circle at 50% 50%, var(--accent) 0 35%, rgba(255,213,74,.35) 36% 100%);
+      box-shadow: 0 0 12px 2px rgba(255,213,74,.75), 0 0 28px 6px rgba(255,213,74,.35);
+      animation: float var(--dur, 7s) ease-in-out infinite alternate, drift 18s linear infinite;
+      transition: transform .2s ease, opacity .3s ease;
+    }
+    .firefly:focus{outline:2px solid rgba(255,255,255,.35)}
+    .firefly.opened{opacity:.35; box-shadow: 0 0 6px 1px rgba(255,213,74,.35)}
+
+    @keyframes float{
+      0%{ transform: translate3d(0,0,0) }
+      50%{ transform: translate3d(var(--tx), var(--ty), 0) }
+      100%{ transform: translate3d(calc(var(--tx) * -1), calc(var(--ty) * -1), 0) }
+    }
+    @keyframes drift{
+      0%{ filter:hue-rotate(0deg) }
+      100%{ filter:hue-rotate(360deg) }
+    }
+
+    /* Modal */
+    .modal{position:fixed; inset:0; display:none; place-items:center; background: rgba(2,6,22,.55); backdrop-filter: blur(6px);} 
+    .modal.active{display:grid}
+    .card{
+      width:min(92vw, 540px); border-radius:20px; padding:22px 18px; background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.06));
+      border:1px solid rgba(255,255,255,.18); box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    }
+    .card h2{margin:0 0 8px; font-size: clamp(16px, 4vw, 20px); opacity:.95}
+    .note-text{font-size: clamp(15px, 3.4vw, 18px); line-height:1.6; margin:0}
+    .toolbar{display:flex; gap:10px; justify-content:space-between; align-items:center; margin-top:14px}
+    .btn{appearance:none; border:none; padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:600; color:#081018; background:#ffd54a}
+    .btn.alt{background:transparent; color:#e7ebff; border:1px solid rgba(255,255,255,.35)}
+
+    .footer{position:absolute; bottom:14px; left:50%; transform:translateX(-50%); font-size:12px; opacity:.55; text-align:center}
+
+    /* mute / play */
+    .audio-toggle{position:absolute; top:16px; right:16px; background: rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); color:#fff; border-radius:12px; padding:8px 12px; cursor:pointer}
+
+    @media (max-height: 640px){ .footer{display:none} }
+  </style>
+</head>
+<body>
+  <div class="stars" aria-hidden="true" id="stars"></div>
+
+  <div class="wrap">
+    <header class="title" aria-live="polite">
+      <h1>For You — A Jar of Fireflies</h1>
+      <p>Tap the glowing lights. Each has a tiny secret from me to you ✨</p>
+    </header>
+
+    <button class="audio-toggle" id="audioToggle" aria-label="Toggle music">Play music</button>
+    <audio id="bgm" loop preload="auto">
+      <!-- Optional: replace with your own mp3 path -->
+      <!-- <source src="music.mp3" type="audio/mpeg" /> -->
+    </audio>
+
+    <main class="scene" aria-label="A glass jar filled with floating fireflies">
+      <!-- The jar SVG -->
+      <div class="jar" aria-hidden="true">
+        <svg viewBox="0 0 400 520" xmlns="http://www.w3.org/2000/svg">
+          <!-- lid -->
+          <rect x="90" y="36" width="220" height="22" rx="8" fill="#7783a5" opacity="0.9"/>
+          <rect x="100" y="18" width="200" height="24" rx="10" fill="#9aa7c8" opacity="0.9"/>
+          <!-- glass body -->
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#c5d0ea" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#9fb1d8" stop-opacity="0.16"/>
+            </linearGradient>
+          </defs>
+          <path d="M70 80 q0 -24 24 -24 h212 q24 0 24 24 v320 q0 24 -16 44 l-56 76 q-8 12 -24 12 h-68 q-16 0 -24 -12 l-56 -76 q-16 -20 -16 -44 z" fill="url(#g)" stroke="#cdd8f1" stroke-opacity="0.2" stroke-width="3"/>
+          <!-- highlight -->
+          <path d="M98 106 q0 -10 10 -10 h60 q10 0 10 10 v280 q0 10 -6 18 l-30 40 q-6 10 -16 10 h-12 q-10 0 -16 -10 l-30 -40 q-6 -8 -6 -18 z" fill="#ffffff" opacity="0.06"/>
+        </svg>
+      </div>
+
+      <!-- Interactive firefly area -->
+      <div class="jar-area" id="jarArea" role="group" aria-label="Fireflies"></div>
+    </main>
+
+    <div class="footer">Made with a little bit of stardust — and a lot of you.</div>
+  </div>
+
+  <!-- Modal -->
+  <section class="modal" id="modal" aria-modal="true" role="dialog" aria-labelledby="noteTitle" aria-describedby="noteText">
+    <div class="card">
+      <h2 id="noteTitle">A little secret</h2>
+      <p class="note-text" id="noteText">You are my calm after every storm.</p>
+      <div class="toolbar">
+        <button class="btn alt" id="closeBtn" aria-label="Close">Close</button>
+        <button class="btn" id="nextBtn" aria-label="Next note">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // ====== 1) Customize your notes here ======
+    const NOTES = [
+      "You taught me to remain calm after every storm.",
+      "The day we first spoke, something gentle changed in me.",
+      "Even the toughest of people face setbacks, & you are the toughest of them all.",
+      "Your smile is my favorite sunrise.",
+      "A promise: Even if I can't defend you, I’ll never tell bad behind your back.",
+      "I love the way your eyes hold galaxies.",
+      "Just like the fireflies in this jar, your dreams exist within you. Go fetch them.",
+      "Thank you for existing so beautifully.",
+      "I wanna be there when your skies are grey, not when there are plenty congratulating your sunny sky.",
+      "I got all my colours from you Drishti,and I want your colours never to fade."
+    ];
+
+    // ====== 2) Stars background ======
+    const stars = document.getElementById('stars');
+    const starCount = 80;
+    for (let i=0;i<starCount;i++){
+      const s = document.createElement('div');
+      s.className = 'star';
+      s.style.left = Math.random()*100 + 'vw';
+      s.style.top = Math.random()*100 + 'vh';
+      s.style.animationDelay = (Math.random()*3)+'s';
+      s.style.opacity = String(0.3 + Math.random()*0.6);
+      stars.appendChild(s);
+    }
+
+    // ====== 3) Create fireflies inside the jar ======
+    const jar = document.getElementById('jarArea');
+    const total = NOTES.length;
+    const usedPositions = [];
+
+    function randomIn(min, max){ return Math.random()*(max-min)+min }
+
+    function isFarEnough(x,y){
+      // keep fireflies from overlapping each other too much
+      for(const p of usedPositions){
+        const dx = p.x - x, dy = p.y - y; if (Math.hypot(dx,dy) < 44) return false;
+      }
+      return true;
+    }
+
+    const fireflies = [];
+
+    for (let i=0;i<total;i++){
+      const f = document.createElement('button');
+      f.className = 'firefly';
+      f.dataset.index = i;
+      f.title = 'Open note';
+
+      let x,y,tries=0;
+      do{ x = randomIn(10, jar.clientWidth-20); y = randomIn(10, jar.clientHeight-20); tries++ } while(!isFarEnough(x,y) && tries<40);
+      usedPositions.push({x,y});
+      f.style.left = x + 'px';
+      f.style.top  = y + 'px';
+
+      // wandering animation magnitude + duration
+      const tx = (Math.random() < .5 ? -1:1) * randomIn(8, 30) + 'px';
+      const ty = (Math.random() < .5 ? -1:1) * randomIn(8, 30) + 'px';
+      f.style.setProperty('--tx', tx);
+      f.style.setProperty('--ty', ty);
+      f.style.setProperty('--dur', (6 + Math.random()*6) + 's');
+
+      f.addEventListener('click', () => openNote(i, f));
+      fireflies.push(f);
+      jar.appendChild(f);
+    }
+
+    // ====== 4) Modal logic ======
+    const modal = document.getElementById('modal');
+    const noteText = document.getElementById('noteText');
+    const closeBtn = document.getElementById('closeBtn');
+    const nextBtn = document.getElementById('nextBtn');
+
+    let currentIndex = 0;
+    function openNote(index, btn){
+      currentIndex = index;
+      noteText.textContent = NOTES[index];
+      modal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+      // de-emphasize opened firefly
+      if (btn){ btn.classList.add('opened'); }
+    }
+
+    function closeNote(){
+      modal.classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    function nextNote(){
+      // find next not-opened firefly if possible
+      for (let step = 1; step <= NOTES.length; step++){
+        const idx = (currentIndex + step) % NOTES.length;
+        if (!fireflies[idx].classList.contains('opened')){ openNote(idx, fireflies[idx]); return; }
+      }
+      // if all opened, just cycle
+      const idx = (currentIndex + 1) % NOTES.length;
+      openNote(idx, fireflies[idx]);
+    }
+
+    closeBtn.addEventListener('click', closeNote);
+    modal.addEventListener('click', (e)=>{ if(e.target === modal) closeNote(); });
+    nextBtn.addEventListener('click', nextNote);
+
+    // keyboard a11y
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Escape') closeNote();
+      if(e.key === 'ArrowRight') nextNote();
+    });
+
+    // ====== 5) Optional background music toggle ======
+    const audio = document.getElementById('bgm');
+    const toggle = document.getElementById('audioToggle');
+    let playing = false;
+
+    toggle.addEventListener('click', async ()=>{
+      try{
+        if(!playing){ await audio.play(); toggle.textContent = 'Pause music'; playing = true; }
+        else { audio.pause(); toggle.textContent = 'Play music'; playing = false; }
+      }catch(err){
+        // no audio source or autoplay blocked
+        toggle.textContent = 'Add your music.mp3 first';
+      }
+    });
+
+    // Resize listener to reposition if container changes size (mobile rotations)
+    window.addEventListener('resize', ()=>{
+      usedPositions.length = 0;
+      fireflies.forEach((f)=>{
+        let x,y,tries=0;
+        do{ x = randomIn(10, jar.clientWidth-20); y = randomIn(10, jar.clientHeight-20); tries++ } while(!isFarEnough(x,y) && tries<40);
+        usedPositions.push({x,y});
+        f.style.left = x + 'px';
+        f.style.top  = y + 'px';
+      });
+    });
+  </script>
+</body>
+</html>
